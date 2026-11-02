@@ -9,7 +9,10 @@ if (!fs.existsSync(distHtmlPath)) {
   process.exit(1);
 }
 
-const distHtml = fs.readFileSync(distHtmlPath, 'utf-8');
+const distHtml = fs.readFileSync(distHtmlPath, 'utf-8').replace(
+  /<title[^>]*>[\s\S]*?<\/title>\s*/i,
+  ''
+);
 const customHtml = fs.readFileSync(customHtmlPath, 'utf-8');
 
 const customHeadMatch = customHtml.match(/<head>([\s\S]*?)<\/head>/);
@@ -74,25 +77,72 @@ function escapeHtml(text) {
     .replace(/'/g, '&#39;');
 }
 
+function loadFaqItems() {
+  const faqTsx = fs.readFileSync(
+    path.join(__dirname, '../src/components/FaqAccordion.tsx'),
+    'utf-8'
+  );
+  const marker = 'const FAQ_ITEMS = [';
+  const start = faqTsx.indexOf(marker);
+  const block = faqTsx.slice(start + marker.length).split('];', 1)[0];
+  const re = /q: '((?:\\'|[^'])*)',\s*\n\s*a: '((?:\\'|[^'])*)'/g;
+  const items = [];
+  let match;
+  while ((match = re.exec(block)) !== null) {
+    items.push({
+      q: match[1].replace(/\\'/g, "'"),
+      a: match[2].replace(/\\'/g, "'"),
+    });
+  }
+  return items;
+}
+
 const restaurantsPath = path.join(__dirname, '../src/data/restaurants.json');
 const restaurants = JSON.parse(fs.readFileSync(restaurantsPath, 'utf-8'));
 
+const restaurantCount = restaurants.length;
+const speakableSummary = `현지 거주자가 직접 다녀온 막탄·세부 맛집 ${restaurantCount}곳을 지역과 메뉴별로 정리했습니다. 지도 위치, 블로그 후기, 픽업·드랍 예약 문의까지 한 번에 확인하세요.`;
+
 const articleBlocks = restaurants
-  .map(
-    ({ name, zone, menuType, desc }) => `    <article>
+  .map(({ name, zone, menuType, desc, link }) => {
+    const blogLink = link
+      ? `\n      <p><a href="${escapeHtml(link)}">블로그 후기</a></p>`
+      : '';
+    return `    <article>
       <h3>${escapeHtml(name)}</h3>
       <p>지역: ${escapeHtml(zone)} · 메뉴: ${escapeHtml(menuType)}</p>
-      <p>${escapeHtml(desc)}</p>
-    </article>`
+      <p>${escapeHtml(desc)}</p>${blogLink}
+    </article>`;
+  })
+  .join('\n');
+
+const faqHtml = loadFaqItems()
+  .map(
+    ({ q, a }) =>
+      `    <h3>${escapeHtml(q)}</h3>\n    <p>${escapeHtml(a)}</p>`
   )
   .join('\n');
 
 const seoSection = `<section id="matzip-seo-list" aria-label="세부 막탄 맛집 목록">
+  <h1>세부·막탄 맛집 가이드</h1>
+  <p class="speakable-summary">${escapeHtml(speakableSummary)}</p>
   <h2>세부 막탄 맛집 가이드</h2>
 ${articleBlocks}
-</section>`;
+</section>
+<section aria-label="자주 묻는 질문">
+  <h2>자주 묻는 질문</h2>
+${faqHtml}
+</section>
+<footer>
+  <p>운영: 세부여행플래너</p>
+  <p><a href="https://cebuplanner.com">세부여행플래너 홈</a> · <a href="https://pf.kakao.com/_xcjmfj/chat">카카오톡 예약 문의</a> · <a href="https://blog.naver.com/aalove0902">네이버 블로그</a></p>
+</footer>`;
 
 let distHtmlWithSeo = fs.readFileSync(distHtmlPath, 'utf-8');
+distHtmlWithSeo = distHtmlWithSeo.replace(
+  'You need to enable JavaScript to run this app.',
+  '이 페이지는 자바스크립트를 켜야 지도와 필터를 사용할 수 있습니다.'
+);
 const rootRegex = /(<div\s+id="root"[^>]*>)([\s\S]*?)(<\/div>)/i;
 const rootMatch = distHtmlWithSeo.match(rootRegex);
 

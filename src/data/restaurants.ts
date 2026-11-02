@@ -4,7 +4,7 @@ import rawData from './restaurants.json';
 export const restaurants: Restaurant[] = rawData as Restaurant[];
 
 /**
- * 픽업·드랍 탭 고정 허용 목록 (10곳).
+ * 픽업·드랍 탭 고정 허용 목록 (9곳).
  * 기존 pickupDrop 태그와 무관하게 이 ID만 노출한다.
  */
 export const PICKUP_DROP_RESTAURANT_IDS = [
