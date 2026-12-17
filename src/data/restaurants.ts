@@ -52,7 +52,6 @@ export const VIEW_SPOT_RESTAURANT_IDS = [
   '70', // 세부시티 Verified 루프탑
   '77', // 텐 이자카야
   '80', // 탑오브세부
-  '72', // 셀라돈
 ] as const;
 
 const viewSpotIdOrder = new Map(
